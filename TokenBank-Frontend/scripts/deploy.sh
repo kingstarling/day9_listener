@@ -1,0 +1,17 @@
+#!/bin/bash
+
+echo "🚀 部署 TokenBank 合约"
+echo ""
+echo "步骤："
+echo "1. 部署一个 ERC20 Token"
+echo "2. 部署 TokenBank(tokenAddress)"
+echo "3. 更新前端配置"
+echo ""
+echo "使用 Remix IDE 部署："
+echo "https://remix.ethereum.org"
+echo ""
+echo "或使用 Foundry:"
+echo "forge create --rpc-url https://sepolia.infura.io/v3/YOUR_KEY \\"
+echo "  --private-key YOUR_PRIVATE_KEY \\"
+echo "  contracts/TokenBank.sol:TokenBank \\"
+echo "  --constructor-args TOKEN_ADDRESS"

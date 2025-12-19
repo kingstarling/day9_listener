@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🏦 TokenBank</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            font-family: Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+        }
+        
+        h1 {
+            text-align: center;
+            color: #667eea;
+            margin-bottom: 10px;
+        }
+        
+        .subtitle {
+            text-align: center;
+            color: #999;
+            font-size: 0.9em;
+            margin-bottom: 30px;
+        }
+        
+        .section {
+            margin-bottom: 25px;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 10px;
+        }
+        
+        .section h3 {
+            margin-bottom: 15px;
+            color: #333;
+        }
+        
+        .balance {
+            font-size: 2em;
+            font-weight: bold;
+            color: #667eea;
+            text-align: center;
+            margin: 10px 0;
+        }
+        
+        input {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            font-size: 16px;
+            margin-bottom: 10px;
+        }
+        
+        button {
+            width: 100%;
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .btn-primary {
+            background: #667eea;
+            color: white;
+        }
+        
+        .btn-success {
+            background: #28a745;
+            color: white;
+        }
+        
+        .btn-danger {
+            background: #dc3545;
+            color: white;
+        }
+        
+        .btn-warning {
+            background: #ffc107;
+            color: #000;
+        }
+        
+        button:hover {
+            opacity: 0.9;
+            transform: translateY(-2px);
+        }
+        
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        
+        .status {
+            padding: 10px;
+            border-radius: 5px;
+            margin-top: 10px;
+            text-align: center;
+            display: none;
+        }
+        
+        .status.success { background: #d4edda; color: #155724; }
+        .status.error { background: #f8d7da; color: #721c24; }
+        .status.info { background: #d1ecf1; color: #0c5460; }
+        .status.warning { background: #fff3cd; color: #856404; }
+        
+        .hidden { display: none; }
+        
+        .network-info {
+            background: #e7f3ff;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            font-size: 0.9em;
+        }
+        
+        .network-info.wrong {
+            background: #fff3cd;
+            border: 2px solid #ffc107;
+        }
+        
+        .network-info strong {
+            display: block;
+            margin-bottom: 5px;
+        }
+        
+        .config-info {
+            background: #f8f9fa;
+            padding: 10px;
+            border-radius: 5px;
+            font-size: 0.85em;
+            margin-bottom: 20px;
+            word-break: break-all;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🏦 TokenBank</h1>
+        <div class="subtitle">代币存款银行</div>
+        
+        <!-- 网络状态 -->
+        <div id="networkInfo" class="network-info hidden">
+            <strong>🌐 网络状态</strong>
+            <div id="networkStatus">检查中...</div>
+        </div>
+        
+        <!-- 配置信息 -->
+        <div class="config-info">
+            <strong>⚙️ 合约配置：</strong><br>
+            <small id="configInfo">加载中...</small>
+        </div>
+        
+        <!-- 连接钱包 -->
+        <div id="connectSection">
+            <button class="btn-primary" onclick="connectWallet()">
+                🦊 连接 MetaMask
+            </button>
+        </div>
+        
+        <!-- 主界面 -->
+        <div id="mainSection" class="hidden">
+            <!-- Token 余额 -->
+            <div class="section">
+                <h3>💰 Token 余额</h3>
+                <div class="balance" id="tokenBalance">0</div>
+            </div>
+            
+            <!-- 存款余额 -->
+            <div class="section">
+                <h3>🏦 存款余额</h3>
+                <div class="balance" id="depositBalance">0</div>
+            </div>
+            
+            <!-- 存款 -->
+            <div class="section">
+                <h3>📥 存款</h3>
+                <input type="number" id="depositAmount" placeholder="输入存款金额" step="0.01">
+                <button class="btn-success" onclick="deposit()">存款</button>
+            </div>
+            
+            <!-- 取款 -->
+            <div class="section">
+                <h3>📤 取款</h3>
+                <input type="number" id="withdrawAmount" placeholder="输入取款金额" step="0.01">
+                <button class="btn-danger" onclick="withdraw()">取款</button>
+            </div>
+        </div>
+        
+        <!-- 状态提示 -->
+        <div id="status" class="status"></div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/web3@1.8.0/dist/web3.min.js"></script>
+    <script>
+        // ========== 配置 ==========
+        const CONFIG = {
+            // 🔧 替换为你部署的合约地址
+            TOKEN_ADDRESS: '0xAf722f515739b37Aac6947d14f09d3C145B75f7c',
+            TOKENBANK_ADDRESS: '0xfCfeAdD1167215821835d7dEd5AD6be6221317AB',
+            
+            // 网络配置
+            NETWORK_NAME: 'Sepolia',
+            CHAIN_ID: 11155111,  // Sepolia 测试网
+            CHAIN_ID_HEX: '0xaa36a7',
+            
+            // 网络参数（用于添加网络）
+            NETWORK_PARAMS: {
+                chainId: '0xaa36a7',
+                chainName: 'Sepolia Testnet',
+                nativeCurrency: {
+                    name: 'Sepolia ETH',
+                    symbol: 'ETH',
+                    decimals: 18
+                },
+                rpcUrls: ['https://sepolia.infura.io/v3/'],
+                blockExplorerUrls: ['https://sepolia.etherscan.io']
+            }
+        };
+
+        // 显示配置信息
+        document.getElementById('configInfo').innerHTML = `
+            Network: ${CONFIG.NETWORK_NAME} (Chain ID: ${CONFIG.CHAIN_ID})<br>
+            Token: ${CONFIG.TOKEN_ADDRESS}<br>
+            Bank: ${CONFIG.TOKENBANK_ADDRESS}
+        `;
+
+        // ========== 全局变量 ==========
+        let web3, account, tokenContract, bankContract;
+
+        // ========== 页面加载 ==========
+        window.addEventListener('load', async () => {
+            console.log('页面加载完成');
+            
+            if (typeof window.ethereum !== 'undefined') {
+                console.log('✅ MetaMask 已检测');
+                
+                // 监听网络切换
+                window.ethereum.on('chainChanged', (chainId) => {
+                    console.log('网络已切换:', chainId);
+                    window.location.reload();
+                });
+                
+                // 监听账户切换
+                window.ethereum.on('accountsChanged', (accounts) => {
+                    console.log('账户已切换:', accounts);
+                    window.location.reload();
+                });
+            }
+        });
+
+        // ========== 检查并切换网络 ==========
+        async function checkAndSwitchNetwork() {
+            try {
+                const chainId = await window.ethereum.request({ method: 'eth_chainId' });
+                const currentChainId = parseInt(chainId, 16);
+                
+                console.log('当前网络 Chain ID:', currentChainId);
+                console.log('需要的 Chain ID:', CONFIG.CHAIN_ID);
+                
+                if (currentChainId !== CONFIG.CHAIN_ID) {
+                    // 显示网络错误
+                    const networkInfo = document.getElementById('networkInfo');
+                    const networkStatus = document.getElementById('networkStatus');
+                    networkInfo.classList.remove('hidden');
+                    networkInfo.classList.add('wrong');
+                    
+                    const networkNames = {
+                        1: 'Ethereum 主网',
+                        5: 'Goerli 测试网',
+                        11155111: 'Sepolia 测试网',
+                        137: 'Polygon 主网'
+                    };
+                    
+                    networkStatus.innerHTML = `
+                        ⚠️ 网络错误！<br>
+                        当前: ${networkNames[currentChainId] || '未知网络'} (${currentChainId})<br>
+                        需要: ${CONFIG.NETWORK_NAME} (${CONFIG.CHAIN_ID})<br>
+                        <button class="btn-warning" onclick="switchNetwork()" style="margin-top: 10px;">
+                            切换到 ${CONFIG.NETWORK_NAME}
+                        </button>
+                    `;
+                    
+                    return false;
+                } else {
+                    // 网络正确
+                    const networkInfo = document.getElementById('networkInfo');
+                    const networkStatus = document.getElementById('networkStatus');
+                    networkInfo.classList.remove('hidden', 'wrong');
+                    networkStatus.innerHTML = `✅ 已连接到 ${CONFIG.NETWORK_NAME}`;
+                    return true;
+                }
+            } catch (error) {
+                console.error('检查网络失败:', error);
+                return false;
+            }
+        }
+
+        // ========== 切换网络 ==========
+        async function switchNetwork() {
+            try {
+                showStatus('正在切换网络...', 'info');
+                
+                // 尝试切换到目标网络
+                await window.ethereum.request({
+                    method: 'wallet_switchEthereumChain',
+                    params: [{ chainId: CONFIG.CHAIN_ID_HEX }],
+                });
+                
+                showStatus('网络切换成功！', 'success');
+                
+                // 重新检查网络
+                setTimeout(() => {
+                    checkAndSwitchNetwork();
+                }, 1000);
+                
+            } catch (switchError) {
+                // 如果网络不存在，尝试添加
+                if (switchError.code === 4902) {
+                    try {
+                        await window.ethereum.request({
+                            method: 'wallet_addEthereumChain',
+                            params: [CONFIG.NETWORK_PARAMS],
+                        });
+                        showStatus('网络添加成功！', 'success');
+                    } catch (addError) {
+                        showStatus('添加网络失败: ' + addError.message, 'error');
+                    }
+                } else {
+                    showStatus('切换网络失败: ' + switchError.message, 'error');
+                }
+            }
+        }
+
+        // ========== 连接钱包 ==========
+        async function connectWallet() {
+            try {
+                if (typeof window.ethereum === 'undefined') {
+                    alert('请安装 MetaMask!');
+                    return;
+                }
+
+                showStatus('连接中...', 'info');
+                
+                // 请求账户
+                const accounts = await window.ethereum.request({ 
+                    method: 'eth_requestAccounts' 
+                });
+                account = accounts[0];
+                
+                // 检查网络
+                const networkOk = await checkAndSwitchNetwork();
+                if (!networkOk) {
+                    showStatus('请切换到正确的网络', 'warning');
+                    return;
+                }
+                
+                web3 = new Web3(window.ethereum);
+                
+                // 简化的 ABI
+                const tokenABI = [
+                    {
+                        "constant": true,
+                        "inputs": [{"name": "account", "type": "address"}],
+                        "name": "balanceOf",
+                        "outputs": [{"name": "", "type": "uint256"}],
+                        "type": "function"
+                    },
+                    {
+                        "constant": false,
+                        "inputs": [
+                            {"name": "spender", "type": "address"},
+                            {"name": "amount", "type": "uint256"}
+                        ],
+                        "name": "approve",
+                        "outputs": [{"name": "", "type": "bool"}],
+                        "type": "function"
+                    }
+                ];
+                
+                const bankABI = [
+                    {
+                        "constant": false,
+                        "inputs": [{"name": "amount", "type": "uint256"}],
+                        "name": "deposit",
+                        "outputs": [],
+                        "type": "function"
+                    },
+                    {
+                        "constant": false,
+                        "inputs": [{"name": "amount", "type": "uint256"}],
+                        "name": "withdraw",
+                        "outputs": [],
+                        "type": "function"
+                    },
+                    {
+                        "constant": true,
+                        "inputs": [{"name": "", "type": "address"}],
+                        "name": "deposits",
+                        "outputs": [{"name": "", "type": "uint256"}],
+                        "type": "function"
+                    }
+                ];
+                
+                tokenContract = new web3.eth.Contract(tokenABI, CONFIG.TOKEN_ADDRESS);
+                bankContract = new web3.eth.Contract(bankABI, CONFIG.TOKENBANK_ADDRESS);
+                
+                // 显示主界面
+                document.getElementById('connectSection').classList.add('hidden');
+                document.getElementById('mainSection').classList.remove('hidden');
+                
+                await updateBalances();
+                showStatus('连接成功! 地址: ' + account.substring(0, 6) + '...' + account.substring(38), 'success');
+                
+            } catch (error) {
+                console.error('连接失败:', error);
+                showStatus('连接失败: ' + error.message, 'error');
+            }
+        }
+
+        // ========== 更新余额 ==========
+        async function updateBalances() {
+            try {
+                const tokenBalance = await tokenContract.methods.balanceOf(account).call();
+                const depositBalance = await bankContract.methods.deposits(account).call();
+                
+                document.getElementById('tokenBalance').textContent = 
+                    web3.utils.fromWei(tokenBalance, 'ether');
+                document.getElementById('depositBalance').textContent = 
+                    web3.utils.fromWei(depositBalance, 'ether');
+            } catch (error) {
+                console.error('更新余额失败:', error);
+                showStatus('更新余额失败: ' + error.message, 'error');
+            }
+        }
+
+        // ========== 存款 ==========
+        async function deposit() {
+            try {
+                const amount = document.getElementById('depositAmount').value;
+                if (!amount || amount <= 0) {
+                    showStatus('请输入有效金额', 'error');
+                    return;
+                }
+                
+                const amountWei = web3.utils.toWei(amount, 'ether');
+                
+                showStatus('授权中...', 'info');
+                await tokenContract.methods
+                    .approve(CONFIG.TOKENBANK_ADDRESS, amountWei)
+                    .send({ from: account });
+                
+                showStatus('存款中...', 'info');
+                await bankContract.methods
+                    .deposit(amountWei)
+                    .send({ from: account });
+                
+                await updateBalances();
+                document.getElementById('depositAmount').value = '';
+                showStatus('存款成功!', 'success');
+                
+            } catch (error) {
+                console.error('存款失败:', error);
+                showStatus('存款失败: ' + error.message, 'error');
+            }
+        }
+
+        // ========== 取款 ==========
+        async function withdraw() {
+            try {
+                const amount = document.getElementById('withdrawAmount').value;
+                if (!amount || amount <= 0) {
+                    showStatus('请输入有效金额', 'error');
+                    return;
+                }
+                
+                const amountWei = web3.utils.toWei(amount, 'ether');
+                
+                showStatus('取款中...', 'info');
+                await bankContract.methods
+                    .withdraw(amountWei)
+                    .send({ from: account });
+                
+                await updateBalances();
+                document.getElementById('withdrawAmount').value = '';
+                showStatus('取款成功!', 'success');
+                
+            } catch (error) {
+                console.error('取款失败:', error);
+                showStatus('取款失败: ' + error.message, 'error');
+            }
+        }
+
+        // ========== 显示状态 ==========
+        function showStatus(message, type) {
+            const status = document.getElementById('status');
+            status.textContent = message;
+            status.className = `status ${type}`;
+            status.style.display = 'block';
+            
+            setTimeout(() => {
+                status.style.display = 'none';
+            }, 5000);
+        }
+    </script>
+</body>
+</html>
